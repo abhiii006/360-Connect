@@ -3,6 +3,7 @@ import re
 import html
 import base64
 import bcrypt
+import certifi
 import requests
 import pandas as pd
 import streamlit as st
@@ -258,9 +259,25 @@ def render_header_compact():
 # ---------------- SAFE SECRETS GETTER ----------------
 def _sec(name, default=None):
     try:
-        return st.secrets.get(name, default)
+        val = st.secrets.get(name, None)
+        if val not in (None, ""):
+            return val
     except Exception:
-        return default
+        pass
+    return os.getenv(name, default)
+
+
+def _build_ssl_args(host: str, port: int) -> dict:
+    ssl_setting = str(_sec("MYSQL_SSL", "") or "").strip().lower()
+    if ssl_setting in ("0", "false", "no", "off"):
+        return {}
+    ssl_ca = _sec("MYSQL_SSL_CA", "")
+    if ssl_ca:
+        return {"ssl": {"ca": ssl_ca}}
+    is_local = host in ("127.0.0.1", "localhost", "mysql_db")
+    if ssl_setting in ("1", "true", "yes", "on") or port == 4000 or not is_local:
+        return {"ssl": {"ca": certifi.where()}}
+    return {}
 
 
 # ---------------- DATABASE ----------------
@@ -290,7 +307,12 @@ MYSQL_URL = URL.create(
     database=MYSQL_DB,
     query={"charset": "utf8mb4"},
 )
-engine = create_engine(MYSQL_URL, pool_pre_ping=True)
+engine = create_engine(
+    MYSQL_URL,
+    pool_pre_ping=True,
+    pool_recycle=280,
+    connect_args=_build_ssl_args(MYSQL_HOST, MYSQL_PORT),
+)
 
 # ---------------- HELPERS ----------------
 def db_exec(stmt, params=None):
