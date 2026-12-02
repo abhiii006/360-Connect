@@ -266,21 +266,28 @@ def linkedin_config_ok() -> bool:
 
 
 # ---------------- DB ENGINE ----------------
-MYSQL_URL = URL.create(
-    "mysql+pymysql",
-    username=MYSQL_USER,
-    password=MYSQL_PASS,
-    host=MYSQL_HOST,
-    port=MYSQL_PORT,
-    database=MYSQL_DB,
-    query={"charset": "utf8mb4"},
-)
-engine = create_engine(
-    MYSQL_URL,
-    pool_pre_ping=True,
-    pool_recycle=280,
-    connect_args=_build_ssl_args(MYSQL_HOST, MYSQL_PORT),
-)
+@st.cache_resource
+def get_db_engine():
+    mysql_url = URL.create(
+        "mysql+pymysql",
+        username=MYSQL_USER,
+        password=MYSQL_PASS,
+        host=MYSQL_HOST,
+        port=MYSQL_PORT,
+        database=MYSQL_DB,
+        query={"charset": "utf8mb4"},
+    )
+    return create_engine(
+        mysql_url,
+        pool_pre_ping=True,
+        pool_recycle=280,
+        pool_size=5,
+        max_overflow=5,
+        connect_args=_build_ssl_args(MYSQL_HOST, MYSQL_PORT),
+    )
+
+
+engine = get_db_engine()
 
 # ---------------- HELPERS ----------------
 def db_exec(stmt, params=None):
@@ -388,6 +395,7 @@ def show_df(df: pd.DataFrame):
 
 
 # ---------------- SCHEMA ----------------
+@st.cache_resource
 def ensure_schema():
     db_exec(
         """
