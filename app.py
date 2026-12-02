@@ -9,43 +9,11 @@ import pandas as pd
 import streamlit as st
 from datetime import datetime, timedelta
 from PIL import Image
-import socket
-import subprocess
-import threading
-import time
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import URL
 
-# ---------------- GD PREPARATION BACKGROUND SERVICE ----------------
-def is_gd_service_ready(port=3000):
-    try:
-        with socket.create_connection(("127.0.0.1", port), timeout=0.5):
-            return True
-    except Exception:
-        return False
-
-def start_gd_service():
-    if is_gd_service_ready(3000):
-        return
-    gd_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gd_preparation")
-    if os.path.isdir(gd_dir):
-        try:
-            flags = 0x08000000 if os.name == 'nt' else 0 # CREATE_NO_WINDOW
-            subprocess.Popen(
-                "npm.cmd run dev" if os.name == 'nt' else "npm run dev",
-                cwd=gd_dir,
-                shell=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                stdin=subprocess.DEVNULL,
-                creationflags=flags
-            )
-        except Exception:
-            pass
-
-# Pre-warm GD Preparation service in background daemon thread
-threading.Thread(target=start_gd_service, daemon=True).start()
+from gd_module import render_gd_preparation
 
 
 # ---------------- PAGE CONFIG ----------------
@@ -2251,39 +2219,14 @@ def alumni_dashboard():
 
     # ---------------- 2.5. GD PREPARATION & AI PRACTICE ----------------
     elif selected_nav == "GD Preparation":
-        gd_url = os.getenv("GD_SERVICE_URL", "http://localhost:3000")
-        st.markdown(
-            f"""
-            <div style="margin-bottom: 20px;">
-                <div style="display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%); padding: 24px 28px; border-radius: 16px; color: white; box-shadow: 0 10px 25px -5px rgba(30,27,75,0.25);">
-                    <div>
-                        <h1 style="font-size: 28px; font-weight: 800; color: #ffffff; margin: 0 0 6px 0; display: flex; align-items: center; gap: 10px;">
-                            🎯 GD Preparation & AI Practice
-                        </h1>
-                        <div style="font-size: 14px; color: #c7d2fe; font-weight: 500;">
-                            Interactive Group Discussion simulator powered by AI to help students ace technical & HR group discussions.
-                        </div>
-                    </div>
-                    <a href="{gd_url}" target="_blank" style="background: #ffffff; color: #312e81; padding: 10px 18px; border-radius: 10px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; gap: 8px; font-size: 14px;">
-                        <span>Open in New Tab</span>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                    </a>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+        gd_profile = load_profile_from_db(st.session_state.username)
+        render_gd_preparation(
+            st.session_state.username,
+            gd_profile,
+            db_exec,
+            db_fetchall,
+            _sec,
         )
-
-        import streamlit.components.v1 as components
-        if not is_gd_service_ready(3000):
-            with st.spinner("⏳ Starting GD Preparation AI module... please wait a moment"):
-                start_gd_service()
-                for _ in range(12):
-                    if is_gd_service_ready(3000):
-                        break
-                    time.sleep(1)
-
-        components.iframe(gd_url, height=820, scrolling=True)
 
 
     # ---------------- 2.6. APTITUDE PREPARATION ----------------
