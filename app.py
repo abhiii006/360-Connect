@@ -1666,7 +1666,8 @@ def inject_dashboard_theme_css():
         /* Streamlit renders a widget outside the preceding markdown div, so
            target its generated key class as well as the visual wrapper. */
         div.btn-connect-primary button,
-        div[class*="st-key-btn_conn_"] button {
+        div[class*="st-key-btn_conn_"] button,
+        div[class*="st-key-btn_acc_dir_"] button {
             background: linear-gradient(135deg, #2563eb, #1d4ed8) !important;
             background-color: #2563eb !important;
             color: #ffffff !important;
@@ -1683,12 +1684,14 @@ def inject_dashboard_theme_css():
             transition: all 0.18s ease-in-out !important;
         }
         div.btn-connect-primary button *,
-        div[class*="st-key-btn_conn_"] button * {
+        div[class*="st-key-btn_conn_"] button *,
+        div[class*="st-key-btn_acc_dir_"] button * {
             color: #ffffff !important;
             font-weight: 700 !important;
         }
         div.btn-connect-primary button:hover,
-        div[class*="st-key-btn_conn_"] button:hover {
+        div[class*="st-key-btn_conn_"] button:hover,
+        div[class*="st-key-btn_acc_dir_"] button:hover {
             background: linear-gradient(135deg, #1d4ed8, #1e40af) !important;
             background-color: #1d4ed8 !important;
             color: #ffffff !important;
@@ -2167,27 +2170,27 @@ def alumni_dashboard():
         else:
             for idx, r in enumerate(filtered):
                 u, name, bio, dept, comp, li, gh, yr, email, status, verified, role = r
-                disp_name = name or f"@{u}"
+                raw_name = name or f"@{u}"
+                disp_name = html.escape(raw_name)
+                role_label = html.escape(str(role or "Member").capitalize())
 
                 formatted_yr = format_batch_year(yr)
-                yr_html   = f"<div style='font-size:13px;font-weight:700;color:#2563eb;margin-top:3px;'>{formatted_yr}</div>" if formatted_yr else ""
-                dept_html = f"<div style='font-size:12px;color:#475569;margin-top:2px;'>{dept}</div>" if dept else ""
-                comp_html = f"<div style='font-size:12px;color:#64748b;margin-top:2px;'>{comp}</div>" if comp else ""
+                yr_html   = f"<div style='font-size:13px;font-weight:700;color:#2563eb;margin-top:3px;'>{html.escape(formatted_yr)}</div>" if formatted_yr else ""
+                dept_html = f"<div style='font-size:12px;color:#475569;margin-top:2px;'>{html.escape(dept)}</div>" if dept else ""
+                comp_html = f"<div style='font-size:12px;color:#64748b;margin-top:2px;'>{html.escape(comp)}</div>" if comp else ""
+                meta_html = f"{yr_html}{dept_html}{comp_html}"
 
-                st.markdown(
-                    f"""
-                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid #6366f1;
-                                border-radius:12px; padding:14px 18px; margin-bottom:8px;
-                                display:flex; align-items:center; gap:14px;">
-                        {get_avatar_html(u, size=52)}
-                        <div style="flex:1;min-width:0;">
-                            <div style="font-size:16px;font-weight:800;color:#0f172a;">{disp_name} <span style='font-size:11px;font-weight:600;color:#6366f1;background:#eef2ff;padding:2px 6px;border-radius:6px;'>{str(role or 'Member').capitalize()}</span></div>
-                            {yr_html}{dept_html}{comp_html}
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
+                card_html = (
+                    f'<div style="background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid #6366f1; '
+                    f'border-radius:12px; padding:14px 18px; margin-bottom:8px; display:flex; align-items:center; gap:14px;">'
+                    f'{get_avatar_html(u, size=52)}'
+                    f'<div style="flex:1;min-width:0;">'
+                    f'<div style="font-size:16px;font-weight:800;color:#0f172a;">{disp_name} '
+                    f'<span style="font-size:11px;font-weight:600;color:#6366f1;background:#eef2ff;padding:2px 6px;border-radius:6px;">{role_label}</span></div>'
+                    f'{meta_html}'
+                    f'</div></div>'
                 )
+                st.markdown(card_html, unsafe_allow_html=True)
 
                 # Connect / Message Action Buttons
                 if u != st.session_state.username:
@@ -2204,7 +2207,6 @@ def alumni_dashboard():
 
                     with btn_cols[0]:
                         if not conn or conn[3] in ["rejected", "declined"]:
-                            st.markdown('<div class="btn-connect-primary">', unsafe_allow_html=True)
                             if st.button("Connect", key=f"btn_conn_{u}", type="primary", use_container_width=True):
                                 if conn:
                                     db_exec(
@@ -2216,19 +2218,16 @@ def alumni_dashboard():
                                         "INSERT INTO connections (sender, receiver, status) VALUES (:s, :r, 'pending')",
                                         {"s": st.session_state.username, "r": u},
                                     )
-                                st.success(f"Connection request sent to {disp_name}!")
+                                st.success(f"Connection request sent to {raw_name}!")
                                 st.rerun()
-                            st.markdown('</div>', unsafe_allow_html=True)
                         elif conn[3] == "pending":
                             if conn[1] == st.session_state.username:
                                 st.markdown("<div style='background:#fef3c7; color:#d97706; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:700; text-align:center;'>Request Pending</div>", unsafe_allow_html=True)
                             else:
-                                st.markdown('<div class="btn-connect-primary">', unsafe_allow_html=True)
                                 if st.button("Accept Request", key=f"btn_acc_dir_{u}", type="primary", use_container_width=True):
                                     db_exec("UPDATE connections SET status='accepted' WHERE id=:id", {"id": conn[0]})
-                                    st.success(f"Connected with {disp_name}!")
+                                    st.success(f"Connected with {raw_name}!")
                                     st.rerun()
-                                st.markdown('</div>', unsafe_allow_html=True)
                         elif conn[3] == "accepted":
                             st.markdown("<div style='background:#dcfce7; color:#16a34a; padding:8px 12px; border-radius:10px; font-size:12px; font-weight:700; text-align:center;'>Connected</div>", unsafe_allow_html=True)
 
@@ -3871,33 +3870,29 @@ def admin_dashboard():
         else:
             for idx, r in enumerate(filtered):
                 u, name, bio, dept, comp, li, gh, yr, email, status, verified = r
-                disp_name = name or f"@{u}"
+                raw_name = name or f"@{u}"
+                disp_name = html.escape(raw_name)
+                initials = html.escape(raw_name[:2].upper())
 
                 # Pre-build optional HTML parts to avoid nested f-string issues
                 formatted_yr = format_batch_year(yr)
-                yr_html   = f"<div style='font-size:13px;font-weight:700;color:#2563eb;margin-top:3px;'>{formatted_yr}</div>" if formatted_yr else ""
-                dept_html = f"<div style='font-size:12px;color:#475569;margin-top:2px;'>{dept}</div>" if dept else ""
-                comp_html = f"<div style='font-size:12px;color:#64748b;margin-top:2px;'>{comp}</div>" if comp else ""
+                yr_html   = f"<div style='font-size:13px;font-weight:700;color:#2563eb;margin-top:3px;'>{html.escape(formatted_yr)}</div>" if formatted_yr else ""
+                dept_html = f"<div style='font-size:12px;color:#475569;margin-top:2px;'>{html.escape(dept)}</div>" if dept else ""
+                comp_html = f"<div style='font-size:12px;color:#64748b;margin-top:2px;'>{html.escape(comp)}</div>" if comp else ""
+                meta_html = f"{yr_html}{dept_html}{comp_html}"
 
-                st.markdown(
-                    f"""
-                    <div style="background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid #6366f1;
-                                border-radius:12px; padding:14px 18px; margin-bottom:8px;
-                                display:flex; align-items:center; gap:14px;">
-                        <div style="width:52px;height:52px;border-radius:50%;
-                                    background:linear-gradient(135deg,#6366f1,#2563eb);
-                                    color:#fff;font-size:19px;font-weight:800;
-                                    display:flex;align-items:center;justify-content:center;flex-shrink:0;">
-                            {disp_name[:2].upper()}
-                        </div>
-                        <div style="flex:1;min-width:0;">
-                            <div style="font-size:16px;font-weight:800;color:#0f172a;">{disp_name}</div>
-                            {yr_html}{dept_html}{comp_html}
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
+                admin_card_html = (
+                    f'<div style="background:#ffffff; border:1px solid #e2e8f0; border-left:4px solid #6366f1; '
+                    f'border-radius:12px; padding:14px 18px; margin-bottom:8px; display:flex; align-items:center; gap:14px;">'
+                    f'<div style="width:52px;height:52px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#2563eb);'
+                    f'color:#fff;font-size:19px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">'
+                    f'{initials}</div>'
+                    f'<div style="flex:1;min-width:0;">'
+                    f'<div style="font-size:16px;font-weight:800;color:#0f172a;">{disp_name}</div>'
+                    f'{meta_html}'
+                    f'</div></div>'
                 )
+                st.markdown(admin_card_html, unsafe_allow_html=True)
 
                 if li or gh:
                     btn_cols = st.columns([1.4, 1.4, 3])
