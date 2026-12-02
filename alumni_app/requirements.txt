@@ -6,3 +6,4 @@ Pillow
 SQLAlchemy
 PyMySQL
 cryptography
+certifi>=2024.0.0
